@@ -1,0 +1,439 @@
+diff --git a/docs/features/merged-mining-stats-api.md b/docs/features/merged-mining-stats-api.md
+new file mode 100644
+index 0000000..c4183b4
+--- /dev/null
++++ b/docs/features/merged-mining-stats-api.md
+@@ -0,0 +1,29 @@
++# Read-only merged mining stats API
++
++These routes report existing AuxPoW data. They do not enable merged mining, call aux
++daemons, or change how blocks or payments are recorded. Existing routes and responses
++are unchanged.
++
++| Route | Response |
++| --- | --- |
++| `GET /api/merged` | Array of enabled parent pools with at least one resolved aux pool. Returns `[]` if none are configured. |
++| `GET /api/pools/{poolId}/merged` | A parent summary with `parentPoolId` and `auxChains`. An enabled pool without resolved aux chains returns an empty `auxChains` array. Unknown or disabled pools return `404`. |
++
++Each aux chain includes `poolId`, `coin`, `chainId` (if configured), counts for
++confirmed, pending and orphaned merged blocks, `lastMergedBlockTime` (if present),
++`networkStats` (height, difficulty and hashrate, if available), and `totalPoolPaid`.
++
++## How data is matched
++
++The parent pool must have `extra.enabled: true` and entries under `extra.auxDaemons`.
++Use `poolId` on an aux daemon entry to identify the enabled aux pool explicitly.
++Without `poolId`, the daemon's `host` and `port` must match exactly one enabled aux
++pool, other than the parent. Missing, disabled and ambiguous matches are skipped.
++Daemon connection details and credentials are never included in these responses.
++
++Block counts and times only include rows stored under the aux pool ID with
++`source = 'merged'`. Those rows do not identify the parent, so the same aux pool
++linked from multiple parents shows the same aux-pool totals under each. Payments
++are also recorded at pool level: `totalPoolPaid` includes both direct and merged
++payouts in that aux pool's currency. Do not add it across currencies or count a
++shared aux pool more than once.
+diff --git a/src/Miningcore.Tests/Api/MergedMiningEndpointsTests.cs b/src/Miningcore.Tests/Api/MergedMiningEndpointsTests.cs
+new file mode 100644
+index 0000000..ea8b7e5
+--- /dev/null
++++ b/src/Miningcore.Tests/Api/MergedMiningEndpointsTests.cs
+@@ -0,0 +1,138 @@
++using System;
++using System.Collections.Concurrent;
++using System.Data;
++using System.Net;
++using System.Net.Http;
++using System.Text.Json;
++using System.Threading;
++using System.Threading.Tasks;
++using Microsoft.AspNetCore.Builder;
++using Microsoft.AspNetCore.Hosting;
++using Microsoft.Extensions.DependencyInjection;
++using Miningcore.Api;
++using Miningcore.Blockchain;
++using Miningcore.Configuration;
++using Miningcore.Mining;
++using Miningcore.Persistence;
++using Miningcore.Persistence.Model.Projections;
++using Miningcore.Persistence.Repositories;
++using Newtonsoft.Json;
++using NSubstitute;
++using Xunit;
++using PoolStats = Miningcore.Persistence.Model.PoolStats;
++
++namespace Miningcore.Tests.Api;
++
++public class MergedMiningEndpointsTests
++{
++    [Fact]
++    public async Task BothRoutesReturnOnlyPublicAuxStats()
++    {
++        var config = JsonConvert.DeserializeObject<ClusterConfig>("""
++            {"pools":[
++              {"id":"ltc","coin":"litecoin","enabled":true,"extra":{"enabled":true,"auxDaemons":[
++                {"host":"private-rpc","port":22555,"user":"rpc-user","password":"rpc-secret","chainId":98},
++                {"poolId":"doge","chainId":98},
++                {"poolId":"other","chainId":99}]}},
++              {"id":"doge","coin":"dogecoin","enabled":true,"daemons":[{"host":"PRIVATE-RPC","port":22555}]},
++              {"id":"other","coin":"othercoin","enabled":true}
++            ]}
++            """);
++        var connection = Substitute.For<IDbConnection>();
++        var cf = Substitute.For<IConnectionFactory>();
++        cf.OpenConnectionAsync().Returns(connection);
++        var blocks = Substitute.For<IBlockRepository>();
++        var time = new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc);
++        blocks.GetMergedBlockSummariesAsync(connection,
++            Arg.Is<string[]>(ids => ids.Length == 2 && ids[0] == "doge" && ids[1] == "other"),
++            Arg.Any<CancellationToken>()).Returns(new[]
++        {
++            new MergedBlockSummary
++            {
++                PoolId = "doge",
++                TotalConfirmedBlocks = 3,
++                TotalPendingBlocks = 2,
++                TotalOrphanedBlocks = 1,
++                LastMergedBlockTime = time
++            }
++        });
++        var stats = Substitute.For<IStatsRepository>();
++        stats.GetLastPoolStatsAsync(connection, "doge", Arg.Any<CancellationToken>()).Returns(
++            new PoolStats { BlockHeight = 100, NetworkDifficulty = 1800.5, NetworkHashrate = 5000 });
++        stats.GetTotalPoolPaymentsAsync(connection, "doge", Arg.Any<CancellationToken>()).Returns(120.5m);
++        var otherPool = Substitute.For<IMiningPool>();
++        otherPool.NetworkStats.Returns(new BlockchainStats { BlockHeight = 200, NetworkDifficulty = 400.5 });
++        var pools = new ConcurrentDictionary<string, IMiningPool>();
++        pools.TryAdd("other", otherPool);
++
++        await using var app = await StartApiAsync(config, cf, blocks, stats, pools);
++        using var client = new HttpClient { BaseAddress = new Uri(Assert.Single(app.Urls)) };
++        var json = await client.GetStringAsync("/api/pools/ltc/merged");
++        Assert.DoesNotContain("private-rpc", json, StringComparison.OrdinalIgnoreCase);
++        Assert.DoesNotContain("rpc-user", json);
++        Assert.DoesNotContain("rpc-secret", json);
++        using var detail = JsonDocument.Parse(json);
++        Assert.Equal("ltc", detail.RootElement.GetProperty("parentPoolId").GetString());
++        var aux = detail.RootElement.GetProperty("auxChains");
++        Assert.Equal(2, aux.GetArrayLength());
++        var doge = aux[0];
++        Assert.Equal("dogecoin", doge.GetProperty("coin").GetString());
++        Assert.Equal(98, doge.GetProperty("chainId").GetInt32());
++        Assert.Equal(3L, doge.GetProperty("totalConfirmedBlocks").GetInt64());
++        Assert.Equal(2L, doge.GetProperty("totalPendingBlocks").GetInt64());
++        Assert.Equal(1L, doge.GetProperty("totalOrphanedBlocks").GetInt64());
++        Assert.Equal(time, doge.GetProperty("lastMergedBlockTime").GetDateTime());
++        Assert.Equal(100L, doge.GetProperty("networkStats").GetProperty("blockHeight").GetInt64());
++        Assert.Equal(120.5m, doge.GetProperty("totalPoolPaid").GetDecimal());
++        var other = aux[1];
++        Assert.Equal(0L, other.GetProperty("totalConfirmedBlocks").GetInt64());
++        Assert.Equal(JsonValueKind.Null, other.GetProperty("lastMergedBlockTime").ValueKind);
++        Assert.Equal(200L, other.GetProperty("networkStats").GetProperty("blockHeight").GetInt64());
++
++        using var cluster = JsonDocument.Parse(await client.GetStringAsync("/api/merged"));
++        Assert.Equal(json, Assert.Single(cluster.RootElement.EnumerateArray()).GetRawText());
++    }
++
++    [Fact]
++    public async Task UnresolvedAuxPoolsReturnEmptyWithoutOpeningDatabase()
++    {
++        var config = JsonConvert.DeserializeObject<ClusterConfig>("""
++            {"pools":[
++              {"id":"parent","enabled":true,"extra":{"enabled":true,"auxDaemons":[
++                {"host":"duplicate","port":22555},{"poolId":"disabled"},{"poolId":"parent"},{"poolId":"missing"}]}},
++              {"id":"first","enabled":true,"daemons":[{"host":"duplicate","port":22555}]},
++              {"id":"second","enabled":true,"daemons":[{"host":"duplicate","port":22555}]},
++              {"id":"disabled","enabled":false}
++            ]}
++            """);
++        var cf = Substitute.For<IConnectionFactory>();
++        await using var app = await StartApiAsync(config, cf, Substitute.For<IBlockRepository>(),
++            Substitute.For<IStatsRepository>(), new());
++        using var client = new HttpClient { BaseAddress = new Uri(Assert.Single(app.Urls)) };
++
++        Assert.Equal("[]", await client.GetStringAsync("/api/merged"));
++        using var parent = JsonDocument.Parse(await client.GetStringAsync("/api/pools/parent/merged"));
++        Assert.Equal(0, parent.RootElement.GetProperty("auxChains").GetArrayLength());
++        using var disabled = await client.GetAsync("/api/pools/disabled/merged");
++        using var unknown = await client.GetAsync("/api/pools/missing/merged");
++        Assert.Equal(HttpStatusCode.NotFound, disabled.StatusCode);
++        Assert.Equal(HttpStatusCode.NotFound, unknown.StatusCode);
++        await cf.DidNotReceive().OpenConnectionAsync();
++    }
++
++    private static async Task<WebApplication> StartApiAsync(ClusterConfig config, IConnectionFactory cf,
++        IBlockRepository blocks, IStatsRepository stats, ConcurrentDictionary<string, IMiningPool> pools)
++    {
++        var builder = WebApplication.CreateBuilder();
++        builder.WebHost.UseUrls("http://127.0.0.1:0");
++        builder.Services.AddSingleton(config);
++        builder.Services.AddSingleton(cf);
++        builder.Services.AddSingleton(blocks);
++        builder.Services.AddSingleton(stats);
++        builder.Services.AddSingleton(pools);
++        var app = builder.Build();
++        MergedMiningEndpoints.Map(app.MapGroup("/api"));
++        await app.StartAsync();
++        return app;
++    }
++}
+diff --git a/src/Miningcore/Api/ApiEndpoints.cs b/src/Miningcore/Api/ApiEndpoints.cs
+index b5a5bfb..57911e8 100644
+--- a/src/Miningcore/Api/ApiEndpoints.cs
++++ b/src/Miningcore/Api/ApiEndpoints.cs
+@@ -75,6 +75,7 @@ public static class ApiEndpoints
+ 
+         MapClusterApi(api);
+         MapPoolApi(api);
++        MergedMiningEndpoints.Map(api);
+         MapAdminApi(api);
+     }
+ 
+diff --git a/src/Miningcore/Api/MergedMiningEndpoints.cs b/src/Miningcore/Api/MergedMiningEndpoints.cs
+new file mode 100644
+index 0000000..5c1f024
+--- /dev/null
++++ b/src/Miningcore/Api/MergedMiningEndpoints.cs
+@@ -0,0 +1,156 @@
++using System.Collections.Concurrent;
++using Microsoft.AspNetCore.Builder;
++using Microsoft.AspNetCore.Http;
++using Microsoft.AspNetCore.Http.HttpResults;
++using Microsoft.AspNetCore.Mvc;
++using Microsoft.AspNetCore.Routing;
++using Miningcore.Api.Responses;
++using Miningcore.Configuration;
++using Miningcore.Extensions;
++using Miningcore.Mining;
++using Miningcore.Persistence;
++using Miningcore.Persistence.Model.Projections;
++using Miningcore.Persistence.Repositories;
++
++namespace Miningcore.Api;
++
++public static class MergedMiningEndpoints
++{
++    public static void Map(RouteGroupBuilder api)
++    {
++        api.MapGet("/merged", async (
++            [FromServices] ClusterConfig config,
++            [FromServices] IConnectionFactory cf,
++            [FromServices] IBlockRepository blocksRepo,
++            [FromServices] IStatsRepository statsRepo,
++            [FromServices] ConcurrentDictionary<string, IMiningPool> pools,
++            CancellationToken ct) =>
++        {
++            var enabled = config.Pools.Where(x => x.Enabled).ToArray();
++            var parents = enabled.Select(pool => (Pool: pool, Aux: ResolveAuxChains(pool, enabled)))
++                .Where(x => x.Aux.Length != 0)
++                .ToArray();
++
++            var stats = await LoadStatsAsync(parents.SelectMany(x => x.Aux), cf, blocksRepo, statsRepo, pools, ct);
++            return parents.Select(x => CreateResponse(x.Pool.Id, x.Aux, stats)).ToArray();
++        });
++
++        api.MapGet("/pools/{poolId}/merged", async Task<Results<Ok<MergedMiningStatsResponse>, NotFound>> (
++            string poolId,
++            [FromServices] ClusterConfig config,
++            [FromServices] IConnectionFactory cf,
++            [FromServices] IBlockRepository blocksRepo,
++            [FromServices] IStatsRepository statsRepo,
++            [FromServices] ConcurrentDictionary<string, IMiningPool> pools,
++            CancellationToken ct) =>
++        {
++            var enabled = config.Pools.Where(x => x.Enabled).ToArray();
++            var parent = enabled.FirstOrDefault(x => x.Id == poolId);
++            if(parent == null)
++                return TypedResults.NotFound();
++
++            var aux = ResolveAuxChains(parent, enabled);
++            var stats = await LoadStatsAsync(aux, cf, blocksRepo, statsRepo, pools, ct);
++            return TypedResults.Ok(CreateResponse(parent.Id, aux, stats));
++        });
++    }
++
++    private static AuxChain[] ResolveAuxChains(PoolConfig parent, PoolConfig[] enabledPools)
++    {
++        var config = parent.Extra.SafeExtensionDataAs<AuxConfig>("extra");
++        if(config is not { Enabled: true, AuxDaemons: not null })
++            return [];
++
++        var result = new Dictionary<string, AuxChain>(StringComparer.Ordinal);
++        foreach(var daemon in config.AuxDaemons)
++        {
++            if(daemon == null)
++                continue;
++
++            var candidates = enabledPools.Where(x => x.Enabled && x.Id != parent.Id);
++            PoolConfig aux;
++            if(!string.IsNullOrWhiteSpace(daemon.PoolId))
++                aux = candidates.FirstOrDefault(x => x.Id == daemon.PoolId);
++            else if(!string.IsNullOrWhiteSpace(daemon.Host) && daemon.Port > 0)
++            {
++                var matches = candidates.Where(x => x.Daemons?.Any(endpoint => endpoint != null &&
++                    endpoint.Port == daemon.Port && string.Equals(endpoint.Host, daemon.Host, StringComparison.OrdinalIgnoreCase)) == true)
++                    .Take(2).ToArray();
++                aux = matches.Length == 1 ? matches[0] : null;
++            }
++            else
++                continue;
++
++            if(aux != null)
++                result.TryAdd(aux.Id, new AuxChain(aux.Id, aux.Coin, daemon.ChainId));
++        }
++
++        return result.Values.ToArray();
++    }
++
++    private static async Task<Dictionary<string, AuxPoolStats>> LoadStatsAsync(IEnumerable<AuxChain> aux,
++        IConnectionFactory cf, IBlockRepository blocksRepo, IStatsRepository statsRepo,
++        ConcurrentDictionary<string, IMiningPool> pools, CancellationToken ct)
++    {
++        var poolIds = aux.Select(x => x.PoolId).Distinct(StringComparer.Ordinal).ToArray();
++        var result = new Dictionary<string, AuxPoolStats>(StringComparer.Ordinal);
++        if(poolIds.Length == 0)
++            return result;
++
++        return await cf.Run(async con =>
++        {
++            var summaries = (await blocksRepo.GetMergedBlockSummariesAsync(con, poolIds, ct))
++                .ToDictionary(x => x.PoolId, StringComparer.Ordinal);
++
++            foreach(var id in poolIds)
++            {
++                pools.TryGetValue(id, out var pool);
++                var live = pool?.NetworkStats;
++                MergedMiningNetworkStats network = null;
++                if(live is { BlockHeight: > 0 })
++                    network = new(live.BlockHeight, live.NetworkDifficulty, live.NetworkHashrate);
++                else
++                {
++                    var stored = await statsRepo.GetLastPoolStatsAsync(con, id, ct);
++                    if(stored is { BlockHeight: > 0 })
++                        network = new((ulong) stored.BlockHeight, stored.NetworkDifficulty, stored.NetworkHashrate);
++                }
++
++                summaries.TryGetValue(id, out var blocks);
++                var paid = await statsRepo.GetTotalPoolPaymentsAsync(con, id, ct);
++                result.Add(id, new AuxPoolStats(blocks, network, paid));
++            }
++
++            return result;
++        });
++    }
++
++    private static MergedMiningStatsResponse CreateResponse(string parentPoolId, AuxChain[] aux,
++        Dictionary<string, AuxPoolStats> stats) =>
++        new(parentPoolId, aux.Select(chain =>
++        {
++            var stat = stats[chain.PoolId];
++            return new MergedMiningAuxChainStats(chain.PoolId, chain.Coin, chain.ChainId,
++                stat.Blocks?.TotalConfirmedBlocks ?? 0, stat.Blocks?.TotalPendingBlocks ?? 0,
++                stat.Blocks?.TotalOrphanedBlocks ?? 0, stat.Blocks?.LastMergedBlockTime,
++                stat.Network, stat.TotalPoolPaid);
++        }).ToArray());
++
++    private record AuxChain(string PoolId, string Coin, int? ChainId);
++
++    private record AuxPoolStats(MergedBlockSummary Blocks, MergedMiningNetworkStats Network, decimal TotalPoolPaid);
++
++    private sealed class AuxConfig
++    {
++        public bool Enabled { get; set; }
++        public AuxDaemon[] AuxDaemons { get; set; }
++    }
++
++    private sealed class AuxDaemon
++    {
++        public string PoolId { get; set; }
++        public string Host { get; set; }
++        public int Port { get; set; }
++        public int? ChainId { get; set; }
++    }
++}
+diff --git a/src/Miningcore/Api/Responses/MergedMiningStatsResponse.cs b/src/Miningcore/Api/Responses/MergedMiningStatsResponse.cs
+new file mode 100644
+index 0000000..5b7e8d5
+--- /dev/null
++++ b/src/Miningcore/Api/Responses/MergedMiningStatsResponse.cs
+@@ -0,0 +1,9 @@
++namespace Miningcore.Api.Responses;
++
++public record MergedMiningStatsResponse(string ParentPoolId, MergedMiningAuxChainStats[] AuxChains);
++
++public record MergedMiningAuxChainStats(string PoolId, string Coin, int? ChainId,
++    long TotalConfirmedBlocks, long TotalPendingBlocks, long TotalOrphanedBlocks,
++    DateTime? LastMergedBlockTime, MergedMiningNetworkStats NetworkStats, decimal TotalPoolPaid);
++
++public record MergedMiningNetworkStats(ulong BlockHeight, double NetworkDifficulty, double NetworkHashrate);
+diff --git a/src/Miningcore/Persistence/Model/Projections/MergedBlockSummary.cs b/src/Miningcore/Persistence/Model/Projections/MergedBlockSummary.cs
+new file mode 100644
+index 0000000..2092f3f
+--- /dev/null
++++ b/src/Miningcore/Persistence/Model/Projections/MergedBlockSummary.cs
+@@ -0,0 +1,10 @@
++namespace Miningcore.Persistence.Model.Projections;
++
++public class MergedBlockSummary
++{
++    public string PoolId { get; set; }
++    public long TotalConfirmedBlocks { get; set; }
++    public long TotalPendingBlocks { get; set; }
++    public long TotalOrphanedBlocks { get; set; }
++    public DateTime? LastMergedBlockTime { get; set; }
++}
+diff --git a/src/Miningcore/Persistence/Postgres/Repositories/BlockRepository.cs b/src/Miningcore/Persistence/Postgres/Repositories/BlockRepository.cs
+index 62e2e95..1e46139 100644
+--- a/src/Miningcore/Persistence/Postgres/Repositories/BlockRepository.cs
++++ b/src/Miningcore/Persistence/Postgres/Repositories/BlockRepository.cs
+@@ -2,6 +2,7 @@ using System.Data;
+ using AutoMapper;
+ using Dapper;
+ using Miningcore.Persistence.Model;
++using Miningcore.Persistence.Model.Projections;
+ using Miningcore.Persistence.Repositories;
+ 
+ namespace Miningcore.Persistence.Postgres.Repositories;
+@@ -151,6 +152,23 @@ public class BlockRepository : IBlockRepository
+         return con.ExecuteScalarAsync<uint>(new CommandDefinition(query, new { poolId }, cancellationToken: ct));
+     }
+ 
++    public async Task<MergedBlockSummary[]> GetMergedBlockSummariesAsync(IDbConnection con, string[] poolIds, CancellationToken ct)
++    {
++        const string query = """
++            SELECT poolid,
++                   COUNT(*) FILTER (WHERE status = 'confirmed') AS TotalConfirmedBlocks,
++                   COUNT(*) FILTER (WHERE status = 'pending') AS TotalPendingBlocks,
++                   COUNT(*) FILTER (WHERE status = 'orphaned') AS TotalOrphanedBlocks,
++                   MAX(created) AS LastMergedBlockTime
++            FROM blocks
++            WHERE poolid = ANY(@poolIds) AND source = 'merged'
++            GROUP BY poolid
++            """;
++
++        return (await con.QueryAsync<MergedBlockSummary>(new CommandDefinition(query,
++            new { poolIds }, cancellationToken: ct))).ToArray();
++    }
++
+     public Task<decimal> GetLastConfirmedBlockRewardAsync(IDbConnection con, string poolId, CancellationToken ct)
+     {
+         const string query = @"SELECT reward FROM blocks WHERE poolid = @poolId AND status = 'confirmed' ORDER BY created DESC LIMIT 1";
+diff --git a/src/Miningcore/Persistence/Repositories/IBlockRepository.cs b/src/Miningcore/Persistence/Repositories/IBlockRepository.cs
+index adad468..17dc3b5 100644
+--- a/src/Miningcore/Persistence/Repositories/IBlockRepository.cs
++++ b/src/Miningcore/Persistence/Repositories/IBlockRepository.cs
+@@ -1,5 +1,6 @@
+ using System.Data;
+ using Miningcore.Persistence.Model;
++using Miningcore.Persistence.Model.Projections;
+ 
+ namespace Miningcore.Persistence.Repositories;
+ 
+@@ -18,6 +19,7 @@ public interface IBlockRepository
+     Task<uint> GetPoolBlockCountAsync(IDbConnection con, string poolId, CancellationToken ct);
+     Task<uint> GetTotalConfirmedBlocksAsync(IDbConnection con, string poolId, CancellationToken ct);
+     Task<uint> GetTotalPendingBlocksAsync(IDbConnection con, string poolId, CancellationToken ct);
++    Task<MergedBlockSummary[]> GetMergedBlockSummariesAsync(IDbConnection con, string[] poolIds, CancellationToken ct);
+     Task<decimal> GetLastConfirmedBlockRewardAsync(IDbConnection con, string poolId, CancellationToken ct);
+     Task<DateTime?> GetLastMinerBlockTimeAsync(IDbConnection con, string poolId, string address, CancellationToken ct);
+     Task<uint> GetMinerBlockCountAsync(IDbConnection con, string poolId, string address, CancellationToken ct);
