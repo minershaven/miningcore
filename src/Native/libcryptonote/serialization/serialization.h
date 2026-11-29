@@ -7,6 +7,7 @@
  * Simple templated serialization API */
 
 #pragma once
+#include <boost/mpl/bool.hpp>
 #include <vector>
 #include <string>
 #include <boost/type_traits/is_integral.hpp>
