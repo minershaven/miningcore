@@ -1,5 +1,6 @@
 using System.Data;
 using Miningcore.Persistence.Model;
+using Miningcore.Persistence.Model.Projections;
 
 namespace Miningcore.Persistence.Repositories;
 
@@ -18,6 +19,7 @@ public interface IBlockRepository
     Task<uint> GetPoolBlockCountAsync(IDbConnection con, string poolId, CancellationToken ct);
     Task<uint> GetTotalConfirmedBlocksAsync(IDbConnection con, string poolId, CancellationToken ct);
     Task<uint> GetTotalPendingBlocksAsync(IDbConnection con, string poolId, CancellationToken ct);
+    Task<MergedBlockSummary[]> GetMergedBlockSummariesAsync(IDbConnection con, string[] poolIds, CancellationToken ct);
     Task<decimal> GetLastConfirmedBlockRewardAsync(IDbConnection con, string poolId, CancellationToken ct);
     Task<DateTime?> GetLastMinerBlockTimeAsync(IDbConnection con, string poolId, string address, CancellationToken ct);
     Task<uint> GetMinerBlockCountAsync(IDbConnection con, string poolId, string address, CancellationToken ct);
