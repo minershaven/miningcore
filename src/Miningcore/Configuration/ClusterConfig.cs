@@ -156,12 +156,6 @@ public abstract partial class CoinTemplate
     [JsonProperty(Order = -9)]
     public string Telegram { get; set; }
 
-    /// <summary>
-    /// Merge Mining Link
-    /// </summary>
-    [JsonProperty(Order = -9)]
-    public string MergeMining { get; set; }
-
     /// Github Link
     /// </summary>
     [JsonProperty(Order = -9)]
