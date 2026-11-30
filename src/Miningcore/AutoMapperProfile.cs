@@ -50,7 +50,6 @@ public class AutoMapperProfile : Profile
             .ForMember(dest => dest.Telegram, opt => opt.MapFrom(src => src.Telegram))
             .ForMember(dest => dest.Github, opt => opt.MapFrom(src => src.Github))
             .ForMember(dest => dest.MergeMining, opt => opt.MapFrom(src => src.MergeMining))
-            .ForMember(dest => dest.MergeAuxCoin, opt => opt.MapFrom(src => src.MergeMining))
             .ForMember(dest => dest.Algorithm, opt => opt.MapFrom(src => src.GetAlgorithmName()));
 
         CreateMap<PoolConfig, Api.Responses.PoolInfo>()

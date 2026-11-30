@@ -1,5 +1,4 @@
 +These routes report existing AuxPoW data. They do not enable merged mining, call aux
-<<<<<<< HEAD
 +daemons, or change how blocks or payments are recorded. Existing routes and responses
 +are unchanged.
 +
@@ -15,7 +14,7 @@
 +## How data is matched
 +
 +The parent pool must have `extra.enabled: true` and entries under `extra.auxDaemons`.
-+Use `poolId` on an aux daemon entry to identify the enabled aux pool explicitly.   
++Use `poolId` on an aux daemon entry to identify the enabled aux pool explicitly.
 +Without `poolId`, the daemon's `host` and `port` must match exactly one enabled aux
 +pool, other than the parent. Missing, disabled and ambiguous matches are skipped.
 +Daemon connection details and credentials are never included in these responses.
@@ -26,5 +25,3 @@
 +are also recorded at pool level: `totalPoolPaid` includes both direct and merged
 +payouts in that aux pool's currency. Do not add it across currencies or count a
 +shared aux pool more than once.
-=======
-
