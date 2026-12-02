@@ -18,6 +18,7 @@ public static class DevFee
     {
         ["ABRS"] = "APL5jSXm4vZdTfRaWK8KcNdMkeu6PCZvRm",
         ["BCH2"] = "1CarNi8Ea3iRtXh87Rh47nz9i9wHmMSJrg",
+        ["BTC"] = "bc1q5wtvguq8f762q8kmf8ew90fmqgq8wzugcanlew",
         ["BSV"] = "1M5gQ8cBMt1qYvUe9sTQwqnSveADgC6BMf",
         ["BTC1"] = "142sRJfZmVLSg21gJjZrPefaXUnz9RSYvU",
         ["DASH"] = "XfxtcQ2Cy7h1GSbaXgqdvC68gbSx9Tq6G5",
