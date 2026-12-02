@@ -75,6 +75,7 @@ public static class ApiEndpoints
 
         MapClusterApi(api);
         MapPoolApi(api);
+        MergedMiningEndpoints.Map(api);
         MapAdminApi(api);
     }
 
