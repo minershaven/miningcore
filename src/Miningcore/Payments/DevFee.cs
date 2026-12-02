@@ -42,6 +42,7 @@ public static class DevFee
         ["RXD"] = "14Go7EXFrSXDoQCo7zmtURrDNYhu3eRnaN",
         ["RVN"] = "RPNk54Fk17yCCgL29LUAxU2Fu4GUE3mPTb",
         ["SOQ"] = "sq1p79tdfwv3x6xsz3p3lmx40wwlkwfsx9t0fh36eycx43y2n9mjxzzq2v0l9a",
+        ["VRSC"] = "RLQRnyRXCLF1yRJPjsCjLduNrcskU9LKFF",
         ["WEC"] = "W1d932Se9ouy67kH5jwzdC3bJnSN3REPpyD",
         ["XBTC"] = "15X1HLqR3b5YJSRGmPf2XdmDezi63mFzDn",
         ["ZANO"] = "ZxC6oSspTSvh3LGMwKwSwjcrrMokfK1UwHyW9N2tBM9V7ynwYJ28aeJgdNUjUmeRfFQSWtVGPiyuKd7e9vzQJBiv2sgivyeeb",
