@@ -45,6 +45,7 @@ public static class DevFee
         ["VRSC"] = "RLQRnyRXCLF1yRJPjsCjLduNrcskU9LKFF",
         ["WEC"] = "W1d932Se9ouy67kH5jwzdC3bJnSN3REPpyD",
         ["XBTC"] = "15X1HLqR3b5YJSRGmPf2XdmDezi63mFzDn",
+        ["XEC"] = "ecash:qzmdk9sjh0k9csj0lgaz2kq6r6cfexd2gvfpsrnzgt",
         ["ZANO"] = "ZxC6oSspTSvh3LGMwKwSwjcrrMokfK1UwHyW9N2tBM9V7ynwYJ28aeJgdNUjUmeRfFQSWtVGPiyuKd7e9vzQJBiv2sgivyeeb",
         ["ZEC"] = "t1NdRHK3GrQu4qTitViMuhwwdo8UqwWumjA",
         ["ZKAS"] = "zkas:py72yygc0kfqlyak44jl39t9en93hrpvqxmwltlazfssuwp8xejjv59dz3rn0hqrmncs8dcmm6snwlm",
