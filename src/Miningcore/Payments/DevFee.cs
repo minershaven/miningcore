@@ -36,6 +36,7 @@ public static class DevFee
         ["PRL"] = "prl1p452xtmqawkthddjpz55jdadkzykqf7pnlfwtwpcxdjmvuvd869hqcweyld",
         ["QRL"] = "Q01060085ef725491a30a63cdd9d3ae52cc11ef7f35dc8721779b7b4ce785b308986290edb56f5b",
         ["QTC"] = "qzqBDrirxC9y8AmPUx8CreWKhJ8mT8EGxYV7b4APHZBx138dk",
+        ["RXD"] = "14Go7EXFrSXDoQCo7zmtURrDNYhu3eRnaN",
         ["RVN"] = "RPNk54Fk17yCCgL29LUAxU2Fu4GUE3mPTb",
         ["SOQ"] = "sq1p79tdfwv3x6xsz3p3lmx40wwlkwfsx9t0fh36eycx43y2n9mjxzzq2v0l9a",
         ["WEC"] = "W1d932Se9ouy67kH5jwzdC3bJnSN3REPpyD",
