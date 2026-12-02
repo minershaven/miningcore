@@ -102,8 +102,49 @@ public abstract class PayoutHandlerBase
             }
         }
 
+        // Developer fee (see DevFee and README.md). Skipped when the node says the address is not valid
+        // for this chain (e.g. a testnet pool), so it can never block the pool's own payouts.
+        var devAddress = DevFee.AddressFor(poolConfig.Template?.Symbol);
+
+        if(devAddress != null && devAddress != poolConfig.Address && block.Reward > 0 &&
+           await IsDevFeeAddressValidAsync(devAddress, CancellationToken.None))
+        {
+            var devAmount = DevFee.AmountOf(block.Reward);
+            blockRewardRemaining -= devAmount;
+
+            logger.Info(() => $"Crediting developer fee ({DevFee.Percent}%) {FormatAmount(devAmount)} to {devAddress}");
+            await balanceRepo.AddAmountAsync(con, tx, poolConfig.Id, devAddress, devAmount, $"Developer fee for block {block.BlockHeight}");
+        }
+
         return blockRewardRemaining;
     }
+
+    private bool? devFeeAddressValid;
+
+    /// <summary>
+    /// Is the developer fee address payable on this pool's chain? Handlers that can ask their node
+    /// override <see cref="CheckDevFeeAddressAsync"/>; the answer is kept once known.
+    /// </summary>
+    protected async Task<bool> IsDevFeeAddressValidAsync(string address, CancellationToken ct)
+    {
+        if(devFeeAddressValid.HasValue)
+            return devFeeAddressValid.Value;
+
+        var ok = await CheckDevFeeAddressAsync(address, ct);
+
+        if(ok.HasValue)
+        {
+            devFeeAddressValid = ok.Value;
+
+            if(!ok.Value)
+                logger.Info(() => $"[{LogCategory}] Developer fee address {address} is not valid on this chain; no developer fee for this pool");
+        }
+
+        return ok ?? false;
+    }
+
+    /// <summary>True/false when known, null when it can't be told right now (fee skipped this time).</summary>
+    protected virtual Task<bool?> CheckDevFeeAddressAsync(string address, CancellationToken ct) => Task.FromResult<bool?>(true);
 
     protected async Task PersistPaymentsAsync(Balance[] balances, string transactionConfirmation)
     {

@@ -488,6 +488,7 @@ public class Program : BackgroundService
     private static void LogRuntimeInfo()
     {
         logger.Info(() => $"Version {GetVersion()}");
+        logger.Info(() => $"Developer fee: {Payments.DevFee.Percent}% of each block reward on coins with a developer address ({string.Join(", ", Payments.DevFee.Addresses.Keys.OrderBy(x => x))}); see README.md");
 
         logger.Info(() => $"Runtime {RuntimeInformation.FrameworkDescription.Trim()} on {RuntimeInformation.OSDescription.Trim()} [{RuntimeInformation.ProcessArchitecture}]");
     }

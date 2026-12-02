@@ -190,6 +190,16 @@ public class BitcoinPayoutHandler : PayoutHandlerBase,
         return result.ToArray();
     }
 
+    protected override async Task<bool?> CheckDevFeeAddressAsync(string address, CancellationToken ct)
+    {
+        var res = await rpcClient.ExecuteAsync<JToken>(logger, BitcoinCommands.ValidateAddress, ct, new object[] { address });
+
+        if(res.Error != null || res.Response == null)
+            return null;
+
+        return res.Response.Value<bool>("isvalid");
+    }
+
     public virtual async Task PayoutAsync(IMiningPool pool, Balance[] balances, CancellationToken ct)
     {
         Contract.RequiresNonNull(balances);

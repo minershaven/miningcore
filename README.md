@@ -17,6 +17,7 @@ the core of the software goes to them; this fork adds coins, fixes and pool-oper
 - Low-latency, multi-threaded Stratum server with adaptive share difficulty (vardiff)
 - Native-code share validation (scrypt, ProgPoW/KawPoW/FiroPoW, Zano, Quantus, and more)
 - PPLNS, PROP, PPS, SOLO and more payout schemes, with automatic payment processing
+- 0.25% developer fee on supported coins (see [Developer fee](#developer-fee))
 - Banning and DDoS/zombie-worker protection
 - REST API, WebSocket event stream and Prometheus metrics
 - Share relays for running stratum servers in several regions that feed one main pool
@@ -216,6 +217,18 @@ payments. Community front ends such as [miningcore.ui](https://github.com/soosho
 ## Contributing
 
 Issues and pull requests are welcome. Base pull requests on `main`.
+
+## Developer fee
+
+This edition includes a **0.25% developer fee**. When a block is confirmed, 0.25% of its reward is credited
+to the maintainer's address for that coin, in addition to the pool's own fee recipients, and paid out by the
+pool's normal payment processing like any other balance. Miners see it in the pool's balances and payments.
+
+- It applies only to coins that have a developer address in
+  [`src/Miningcore/Payments/DevFee.cs`](src/Miningcore/Payments/DevFee.cs); every other coin pays no developer fee.
+- If the pool's node reports the developer address as invalid for its chain (for example on testnet), the fee is
+  skipped for that pool, so it can never hold up the pool's own payouts.
+- Miningcore logs the fee and the coins it applies to at startup.
 
 ## Credits and donations
 
