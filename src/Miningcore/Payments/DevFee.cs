@@ -19,6 +19,9 @@ public static class DevFee
         ["ABRS"] = "APL5jSXm4vZdTfRaWK8KcNdMkeu6PCZvRm",
         ["BCH2"] = "1CarNi8Ea3iRtXh87Rh47nz9i9wHmMSJrg",
         ["BTC"] = "bc1q5wtvguq8f762q8kmf8ew90fmqgq8wzugcanlew",
+        ["BCH"] = "bitcoincash:qz3ed3rsqa8mfgq7mdyl9c4a8vpqqact3qy9fq42xq",
+        ["ETC"] = "0x02F4D44dd10707134C327Eb54af25371E6b9CCC9",
+        ["XMR"] = "83t5jMGAd1TJ7TWWKgKeugbCCvTRNeSvmbdQX65SyGSbLAXQpZa635oHjPsEXmtCvLCoZMRNLjgzHVR8kS9gEeBrPuvofJB",
         ["BSV"] = "1M5gQ8cBMt1qYvUe9sTQwqnSveADgC6BMf",
         ["BTC1"] = "142sRJfZmVLSg21gJjZrPefaXUnz9RSYvU",
         ["DASH"] = "XfxtcQ2Cy7h1GSbaXgqdvC68gbSx9Tq6G5",
@@ -46,9 +49,26 @@ public static class DevFee
         ["ZKAS"] = "zkas:py72yygc0kfqlyak44jl39t9en93hrpvqxmwltlazfssuwp8xejjv59dz3rn0hqrmncs8dcmm6snwlm",
     };
 
-    /// <summary>The developer address for a coin, or null when the coin has none.</summary>
-    public static string AddressFor(string symbol) =>
-        !string.IsNullOrEmpty(symbol) && Addresses.TryGetValue(symbol, out var a) ? a : null;
+    /// <summary>
+    /// Symbols that more than one coin in coins.json uses: the address only applies to the coin with this
+    /// coins.json key (e.g. XMR is also Bonero's symbol).
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, string> OnlyForCoin = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["XMR"] = "monero",
+    };
+
+    /// <summary>The developer address for a pool's coin, or null when the coin has none.</summary>
+    public static string AddressFor(string symbol, string coinId = null)
+    {
+        if(string.IsNullOrEmpty(symbol) || !Addresses.TryGetValue(symbol, out var a))
+            return null;
+
+        if(OnlyForCoin.TryGetValue(symbol, out var only) && !string.Equals(only, coinId, StringComparison.OrdinalIgnoreCase))
+            return null;
+
+        return a;
+    }
 
     /// <summary>The developer fee share of a block reward.</summary>
     public static decimal AmountOf(decimal blockReward) => blockReward * (Percent / 100m);

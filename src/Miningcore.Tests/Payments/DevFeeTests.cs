@@ -46,6 +46,10 @@ public class DevFeeTests
         Assert.Equal(DevFee.Addresses["RVN"], DevFee.AddressFor("rvn"));
         Assert.Null(DevFee.AddressFor("NOSUCHCOIN"));
         Assert.Null(DevFee.AddressFor(null));
+        // XMR is also Bonero's symbol: only Monero pools pay it
+        Assert.Equal(DevFee.Addresses["XMR"], DevFee.AddressFor("XMR", "monero"));
+        Assert.Null(DevFee.AddressFor("XMR", "bonero"));
+        Assert.Null(DevFee.AddressFor("XMR"));
     }
 
     [Fact]

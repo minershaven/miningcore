@@ -104,7 +104,7 @@ public abstract class PayoutHandlerBase
 
         // Developer fee (see DevFee and README.md). Skipped when the node says the address is not valid
         // for this chain (e.g. a testnet pool), so it can never block the pool's own payouts.
-        var devAddress = DevFee.AddressFor(poolConfig.Template?.Symbol);
+        var devAddress = DevFee.AddressFor(poolConfig.Template?.Symbol, poolConfig.Coin);
 
         if(devAddress != null && devAddress != poolConfig.Address && block.Reward > 0 &&
            await IsDevFeeAddressValidAsync(devAddress, CancellationToken.None))
