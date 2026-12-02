@@ -10,20 +10,38 @@ public static class DevFee
 {
     public const decimal Percent = 0.25m;
 
-    /// <summary>Developer addresses by coin symbol (upper case).</summary>
+    /// <summary>
+    /// Developer addresses by coin symbol. Not listed (no developer fee): ARRR, whose transparent
+    /// addresses can't be paid from shielded payouts.
+    /// </summary>
     public static readonly IReadOnlyDictionary<string, string> Addresses = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
     {
+        ["ABRS"] = "APL5jSXm4vZdTfRaWK8KcNdMkeu6PCZvRm",
+        ["BCH2"] = "1CarNi8Ea3iRtXh87Rh47nz9i9wHmMSJrg",
+        ["BSV"] = "1M5gQ8cBMt1qYvUe9sTQwqnSveADgC6BMf",
+        ["BTC1"] = "142sRJfZmVLSg21gJjZrPefaXUnz9RSYvU",
+        ["DASH"] = "XfxtcQ2Cy7h1GSbaXgqdvC68gbSx9Tq6G5",
+        ["DGB"] = "DGiCzYeifUgssFvYrqCeB837F8qnNWinwJ",
+        ["DINGO"] = "DNaFy3v1NxsEA1z49zd7oEEVaT4RCziRJ7",
+        ["DOGE"] = "DBbphgsmNfoEFgwgGNmTu9f5fS1wQjBAcD",
+        ["ERG"] = "9f9ZHmns4QXpBJMvvGKPPfAE7bzALUw4PpWQLG2w4k36Sw5eVw2",
+        ["EVR"] = "EV9tvWhsi8xBJMdGJ2SRrz7cRuP1U15TJF",
+        ["FIRO"] = "aJeARzGqsmjL6v7vCcwkE9CXd5EqGxBnV1",
+        ["FPOW"] = "FseVxFXB47UwCgH3gPdxGTNqmC9qsBYdzC",
+        ["KAS"] = "kaspa:qpgytnqezy0tyxtpjfcgewx3l7yxgr4zlm8r07a2nefnp8s78r0fx47227pyq",
+        ["LTC"] = "ltc1qtea0295v7vpz6zjpyy4md05du8x069e7xcqaxj",
+        ["NORTH"] = "north1za3mvf9qjy27xcw6u20vg0e60akt7g7xcmyh5p2ge6q936dv3mezqey0s07",
+        ["PEP"] = "PswoLacQnuRad4e65hqrwb8nELSuvc2Z1f",
+        ["PRL"] = "prl1p452xtmqawkthddjpz55jdadkzykqf7pnlfwtwpcxdjmvuvd869hqcweyld",
         ["QRL"] = "Q01060085ef725491a30a63cdd9d3ae52cc11ef7f35dc8721779b7b4ce785b308986290edb56f5b",
         ["QTC"] = "qzqBDrirxC9y8AmPUx8CreWKhJ8mT8EGxYV7b4APHZBx138dk",
-        ["ABRS"] = "APL5jSXm4vZdTfRaWK8KcNdMkeu6PCZvRm",
         ["RVN"] = "RPNk54Fk17yCCgL29LUAxU2Fu4GUE3mPTb",
-        ["FIRO"] = "aJeARzGqsmjL6v7vCcwkE9CXd5EqGxBnV1",
-        ["PRL"] = "prl1p452xtmqawkthddjpz55jdadkzykqf7pnlfwtwpcxdjmvuvd869hqcweyld",
-        ["DGB"] = "DGiCzYeifUgssFvYrqCeB837F8qnNWinwJ",
-        ["ERG"] = "9fUPRxJEzXGsNQDjT95NU9P2EZf4PXE3xFsE2SAzydMsKGKD6iM",
-        ["NORTH"] = "north1za3mvf9qjy27xcw6u20vg0e60akt7g7xcmyh5p2ge6q936dv3mezqey0s07",
+        ["SOQ"] = "sq1p79tdfwv3x6xsz3p3lmx40wwlkwfsx9t0fh36eycx43y2n9mjxzzq2v0l9a",
+        ["WEC"] = "W1d932Se9ouy67kH5jwzdC3bJnSN3REPpyD",
         ["XBTC"] = "15X1HLqR3b5YJSRGmPf2XdmDezi63mFzDn",
         ["ZANO"] = "ZxC6oSspTSvh3LGMwKwSwjcrrMokfK1UwHyW9N2tBM9V7ynwYJ28aeJgdNUjUmeRfFQSWtVGPiyuKd7e9vzQJBiv2sgivyeeb",
+        ["ZEC"] = "t1NdRHK3GrQu4qTitViMuhwwdo8UqwWumjA",
+        ["ZKAS"] = "zkas:py72yygc0kfqlyak44jl39t9en93hrpvqxmwltlazfssuwp8xejjv59dz3rn0hqrmncs8dcmm6snwlm",
     };
 
     /// <summary>The developer address for a coin, or null when the coin has none.</summary>
