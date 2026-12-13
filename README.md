@@ -5,7 +5,7 @@
 # Miningcore — Miners Haven edition
 
 High-performance mining pool server for Linux, written in C# / .NET 9. This is the Miningcore build that runs
-[theminershaven.org](https://theminershaven.org) (LTC, DOGE, FIRO, ZANO, NEOX, QTC and PRL).
+[kriptokyng.com](https://kriptokyng.com) (LTC, DOGE, and PRL).
 
 It is a fork of [Miningcore Community Edition](https://github.com/soosho/miningcore) by soosho, which itself continues
 the original [Miningcore](https://github.com/oliverw/miningcore) by Oliver Weichhold (archived in 2022). All credit for

@@ -2,6 +2,7 @@ using System.Data;
 using AutoMapper;
 using Dapper;
 using Miningcore.Persistence.Model;
+using Miningcore.Persistence.Model.Projections;
 using Miningcore.Persistence.Repositories;
 
 namespace Miningcore.Persistence.Postgres.Repositories;
@@ -149,6 +150,23 @@ public class BlockRepository : IBlockRepository
         const string query = @"SELECT COUNT(*) FROM blocks WHERE poolid = @poolId AND status = 'pending'";
 
         return con.ExecuteScalarAsync<uint>(new CommandDefinition(query, new { poolId }, cancellationToken: ct));
+    }
+
+    public async Task<MergedBlockSummary[]> GetMergedBlockSummariesAsync(IDbConnection con, string[] poolIds, CancellationToken ct)
+    {
+        const string query = """
+            SELECT poolid,
+                   COUNT(*) FILTER (WHERE status = 'confirmed') AS TotalConfirmedBlocks,
+                   COUNT(*) FILTER (WHERE status = 'pending') AS TotalPendingBlocks,
+                   COUNT(*) FILTER (WHERE status = 'orphaned') AS TotalOrphanedBlocks,
+                   MAX(created) AS LastMergedBlockTime
+            FROM blocks
+            WHERE poolid = ANY(@poolIds) AND source = 'merged'
+            GROUP BY poolid
+            """;
+
+        return (await con.QueryAsync<MergedBlockSummary>(new CommandDefinition(query,
+            new { poolIds }, cancellationToken: ct))).ToArray();
     }
 
     public Task<decimal> GetLastConfirmedBlockRewardAsync(IDbConnection con, string poolId, CancellationToken ct)
