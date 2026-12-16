@@ -23,7 +23,6 @@ public static class DevFee
         ["ETC"] = "0x02F4D44dd10707134C327Eb54af25371E6b9CCC9",
         ["XMR"] = "83t5jMGAd1TJ7TWWKgKeugbCCvTRNeSvmbdQX65SyGSbLAXQpZa635oHjPsEXmtCvLCoZMRNLjgzHVR8kS9gEeBrPuvofJB",
         ["BSV"] = "1M5gQ8cBMt1qYvUe9sTQwqnSveADgC6BMf",
-        ["BTC1"] = "142sRJfZmVLSg21gJjZrPefaXUnz9RSYvU",
         ["DASH"] = "XfxtcQ2Cy7h1GSbaXgqdvC68gbSx9Tq6G5",
         ["DGB"] = "DGiCzYeifUgssFvYrqCeB837F8qnNWinwJ",
         ["DINGO"] = "DNaFy3v1NxsEA1z49zd7oEEVaT4RCziRJ7",
