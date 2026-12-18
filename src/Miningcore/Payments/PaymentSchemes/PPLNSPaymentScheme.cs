@@ -224,6 +224,19 @@ public class PPLNSPaymentScheme : IPayoutScheme
 
         logger.Info(() => $"Balance-calculation for pool {poolConfig.Id}, block {block.BlockHeight} completed with accumulated score {accumulatedScore:0.####} ({(accumulatedScore / window) * 100:0.#}%)");
 
+        // Window not full (new or quiet pool): the shares above only earned score / window of the
+        // reward, and the rest would stay in the pool wallet, credited to nobody. Share the whole
+        // reward among the shares that are there instead, in proportion to what they earned.
+        if(!done && accumulatedScore > 0 && accumulatedScore < window && rewards.Count > 0)
+        {
+            var scale = window / accumulatedScore;
+
+            foreach(var address in rewards.Keys.ToArray())
+                rewards[address] *= scale;
+
+            logger.Info(() => $"PPLNS window for pool {poolConfig.Id}, block {block.BlockHeight} was only {(accumulatedScore / window) * 100:0.#}% full: whole block reward shared among its shares");
+        }
+
         return shareCutOffDate;
     }
 
