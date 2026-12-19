@@ -190,7 +190,26 @@ public partial class EquihashCoinTemplate
             case "VRSC":
                 return "Verushash";
             default:
-                // TODO: return variant
+                // Name the variant when it isn't the classic 200,9 (BTCZ is 144,5, for example),
+                // so miners pick the right algorithm from the pool's pages and API.
+                try
+                {
+                    var args = (Networks != null && Networks.TryGetValue("main", out var main) ? main : null)?.Solver?["args"] as Newtonsoft.Json.Linq.JArray;
+
+                    if(args is { Count: >= 2 })
+                    {
+                        var n = (int) args[0];
+                        var k = (int) args[1];
+
+                        if(n != 200 || k != 9)
+                            return $"Equihash {n},{k}";
+                    }
+                }
+                catch
+                {
+                    // fall through to the generic name
+                }
+
                 return "Equihash";
         }
     }
